@@ -551,6 +551,7 @@ mark.hl[data-c="pink"] { background: var(--hl-pink); }
 .vb-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 5; }
 .vb-layer div {
   position: absolute; border-radius: 3px; pointer-events: none;
+  background: rgba(15, 107, 112, 0.2);
   background: color-mix(in srgb, var(--teal) 22%, transparent);
   box-shadow: inset 0 -2px 0 var(--teal);
 }
@@ -1813,22 +1814,12 @@ body.vb-open .toast { bottom: calc(var(--vbh, 240px) + 12px); }
 
   /* ---------- offline app (service worker) ---------- */
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !IN_FRAME) {
-    var hadController = !!navigator.serviceWorker.controller, updating = false;
-    navigator.serviceWorker.addEventListener("controllerchange", function () {
-      if (hadController && updating) location.reload();
-    });
     window.addEventListener("load", function () {
+      // New versions take over by themselves, and pages come fresh from the site when online,
+      // so the next time Visual Mark is opened it is up to date. An older worker still waiting
+      // for permission is told to take over now.
       navigator.serviceWorker.register("sw.js").then(function (reg) {
-        function offer(worker) {
-          showToast("A new version of Visual Mark is ready.", "Update", function () { updating = true; worker.postMessage("skipWaiting"); });
-        }
-        if (reg.waiting && hadController) offer(reg.waiting);
-        reg.addEventListener("updatefound", function () {
-          var nw = reg.installing; if (!nw) return;
-          nw.addEventListener("statechange", function () {
-            if (nw.state === "installed" && navigator.serviceWorker.controller) offer(nw);
-          });
-        });
+        if (reg.waiting) reg.waiting.postMessage("skipWaiting");
       }).catch(function () {});
       if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
     });
